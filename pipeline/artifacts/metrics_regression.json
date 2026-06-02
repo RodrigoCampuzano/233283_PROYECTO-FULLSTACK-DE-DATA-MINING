@@ -1,0 +1,40 @@
+{
+  "task": "regression",
+  "target": "delivery_days",
+  "best_model": "HistGradientBoosting",
+  "cv": {
+    "Ridge": {
+      "cv_rmse_mean": 7.964621431661824,
+      "cv_rmse_std": 0.2492804190467773
+    },
+    "HistGradientBoosting": {
+      "cv_rmse_mean": 7.663536725294707,
+      "cv_rmse_std": 0.2530414577035404
+    }
+  },
+  "test": {
+    "rmse": 7.772029047861347,
+    "mae": 4.7125578829367365,
+    "r2": 0.32567807034663177
+  },
+  "n_rows": 110189,
+  "features_num": [
+    "price",
+    "freight_value",
+    "payment_installments",
+    "weight_g",
+    "volume_cm3",
+    "photos_qty",
+    "estimated_days"
+  ],
+  "features_cat": [
+    "category",
+    "customer_state",
+    "customer_region",
+    "seller_state",
+    "seller_region",
+    "purchase_month",
+    "purchase_dow",
+    "same_state"
+  ]
+}

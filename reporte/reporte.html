@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Proyecto Corte 1 — Olist</title>
+<style>
+  @page { size: A4; margin: 20mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Arial, sans-serif; color: #1f2937;
+         font-size: 10.5pt; line-height: 1.5; }
+  h1 { font-size: 21pt; margin: 0 0 2px; color: #0f3d5c; }
+  h2 { font-size: 13.5pt; color: #0f3d5c; border-bottom: 2px solid #cbd5e1;
+       padding-bottom: 3px; margin-top: 22px; }
+  h3 { font-size: 11pt; color: #b1402a; margin: 14px 0 4px; }
+  .sub { color: #64748b; font-size: 10pt; margin: 0 0 2px; }
+  .meta { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;
+          padding: 8px 14px; margin: 14px 0 4px; font-size: 9.5pt; color: #334155; }
+  .meta b { color: #0f3d5c; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 9.5pt; }
+  th, td { border: 1px solid #d1d5db; padding: 4px 8px; text-align: left; }
+  th { background: #0f3d5c; color: #fff; font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .win { background: #dcfce7 !important; font-weight: 600; }
+  code { background: #eef2f7; padding: 1px 4px; border-radius: 3px; font-size: 9pt; }
+  .note { background: #fff7ed; border-left: 3px solid #f59e0b; padding: 6px 12px;
+          margin: 10px 0; font-size: 9.8pt; }
+  p { margin: 6px 0; }
+  ul { margin: 4px 0 8px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  .foot { margin-top: 26px; border-top: 1px solid #cbd5e1; padding-top: 6px;
+          color: #94a3b8; font-size: 8.5pt; }
+</style>
+</head>
+<body>
+
+<h1>Del pedido crudo a una app que predice</h1>
+<p class="sub">Pipeline full-stack de minería de datos sobre el e-commerce brasileño Olist</p>
+<div class="meta">
+  <b>Alumno:</b> Rodrigo Emilio Campuzano Culebro &nbsp;·&nbsp; <b>Matrícula:</b> 233283 &nbsp;·&nbsp;
+  <b>Curso:</b> Minería de Datos · UPCh 2026A &nbsp;·&nbsp; <b>Corte 1</b><br>
+  <b>Stack:</b> DuckDB (warehouse) · scikit-learn (modelos) · FastAPI (API) · React + Vite (app)
+</div>
+
+<h2>1. Por qué este dataset y qué le pregunto</h2>
+<p>
+Elegí el set público de <b>Olist</b>, una tienda en línea que conecta a miles de pequeños
+vendedores brasileños con sus clientes. No es un dataset de juguete: son
+<b>112.650 líneas de pedido reales</b> entre septiembre de 2016 y septiembre de 2018,
+repartidas en 72 categorías de producto y los 27 estados de Brasil. Viene como nueve
+archivos separados —pedidos, productos, clientes, vendedores, pagos, reseñas y geografía—
+y trae el desorden típico de datos de producción: fechas vacías cuando un pedido nunca se
+entregó, categorías sin traducir, y un puñado de productos sin peso registrado.
+</p>
+<p>Sobre estos datos planteo dos preguntas que a un negocio de verdad le quitarían el sueño:</p>
+<ul>
+  <li><b>¿Cuántos días va a tardar este pedido en llegar?</b> (regresión) — lo que el cliente
+      más quiere saber al comprar.</li>
+  <li><b>¿Este pedido va a terminar con una reseña mala?</b> (clasificación) — para poder
+      intervenir antes de perder al cliente.</li>
+</ul>
+<p>
+El dataset las sostiene porque tiene las tres piezas que hacen falta: el detalle de cada
+venta (para medir dinero y logística), las fechas de compra y entrega (para calcular cuánto
+tardó), y la reseña que dejó el cliente al final (la nota de 1 a 5 estrellas).
+</p>
+
+<h2>2. Cómo organicé los datos (el warehouse)</h2>
+<p>
+Junté los nueve archivos en un <b>esquema estrella</b> dentro de DuckDB: una tabla central de
+hechos rodeada de cuatro dimensiones. Puse el detalle más fino posible en el centro —<b>una
+fila por cada línea de pedido</b>— porque es el único nivel donde el precio y el flete son
+exactos; cualquier total por mes, por categoría o por estado se arma sumando hacia arriba
+desde ahí.
+</p>
+<table>
+  <tr><th>Tabla</th><th>Qué guarda</th><th class="num">Filas</th></tr>
+  <tr><td><b>fact_order_items</b> (hechos)</td><td>Cada línea de pedido: precio, flete, días de entrega, retraso, reseña</td><td class="num">112.650</td></tr>
+  <tr><td>dim_date</td><td>Calendario día → mes → trimestre → año</td><td class="num">730</td></tr>
+  <tr><td>dim_product</td><td>Producto → categoría, peso, volumen, fotos</td><td class="num">32.951</td></tr>
+  <tr><td>dim_customer</td><td>Cliente → ciudad → estado → región</td><td class="num">99.441</td></tr>
+  <tr><td>dim_seller</td><td>Vendedor → ciudad → estado → región</td><td class="num">3.095</td></tr>
+</table>
+<p>
+Separar hechos de dimensiones es lo que vuelve el análisis ágil: la misma tabla responde
+"¿cuánto vendimos en el Sudeste en el último trimestre?" o "¿qué categoría deja más dinero?"
+sin recalcular nada. Sobre esta base, la app deja explorar el cubo en vivo —subir y bajar de
+nivel (estado→región), filtrar por una región, y rotar la tabla a categoría×región— todo
+resuelto con SQL contra el warehouse, no con imágenes precocinadas.
+</p>
+<p class="sub">Agregué una columna <code>region</code> mapeando cada estado a su macro-región
+de Brasil (Sudeste, Nordeste, Sul…), porque a nivel estado hay 27 valores pero las decisiones
+logísticas se piensan por región.</p>
+
+<h2>3. Lo que vi en los datos antes de modelar</h2>
+<p>El EDA no es decoración: cada cosa que encontré cambió una decisión de modelado.</p>
+<ul>
+  <li><b>Casi todo se entrega:</b> el 97,8% de los pedidos llegó. La entrega tarda
+      <b>12 días en promedio</b>, pero con una cola larga de pedidos lentos.</li>
+  <li><b>La geografía manda en la entrega:</b> un pedido al Sudeste llega en ~10,7 días;
+      al Norte tarda más del doble, ~22,6. Por eso el estado y la región del cliente entran
+      como variables.</li>
+  <li><b>Las reseñas malas son minoría:</b> solo el <b>14,8%</b> de los pedidos recibió 1 o 2
+      estrellas. Ese desbalance decide cómo mido el modelo de clasificación (ver §5).</li>
+  <li><b>Llegar tarde se paga en estrellas:</b> mientras peor la reseña, menor el adelanto
+      con que llegó el pedido. Esto justifica meter la información de entrega como predictor
+      de la reseña.</li>
+</ul>
+<table>
+  <tr><th>Nota del cliente</th><th class="num">Adelanto medio vs. fecha prometida</th></tr>
+  <tr><td>★ 1 (muy mala)</td><td class="num">5,3 días antes</td></tr>
+  <tr><td>★ 2</td><td class="num">9,0 días antes</td></tr>
+  <tr><td>★ 3</td><td class="num">10,4 días antes</td></tr>
+  <tr><td>★ 4</td><td class="num">11,8 días antes</td></tr>
+  <tr><td>★ 5 (muy buena)</td><td class="num">12,7 días antes</td></tr>
+</table>
+
+<h2>4. Limpieza y preparación (igual para los dos modelos)</h2>
+<p>
+Armé un solo bloque de preparación reutilizable que ambos modelos comparten, en vez de
+limpiar a mano cada vez. Hace tres cosas:
+</p>
+<ul>
+  <li><b>Rellena huecos:</b> los pocos valores faltantes en columnas numéricas (peso, volumen)
+      se completan con la mediana; los de texto, con el valor más frecuente.</li>
+  <li><b>Pone los números en la misma escala</b> para que el precio (cientos) y las fotos
+      (uno o dos) pesen parejo.</li>
+  <li><b>Traduce las categorías de texto a columnas numéricas</b> (one-hot), agrupando las
+      categorías raras para no inflar el modelo.</li>
+</ul>
+<p>
+La clave es que esta preparación vive <b>dentro</b> del modelo y se calibra <b>solo con los
+datos de entrenamiento</b>. Así evito el error clásico de "fuga de datos": que el modelo se
+entere, sin querer, de información del conjunto de prueba y parezca mejor de lo que es.
+</p>
+
+<h2>5. Los dos modelos y qué tan bien funcionan</h2>
+
+<h3>Regresión — ¿cuántos días tardará la entrega?</h3>
+<p>
+Comparé un modelo lineal sencillo contra uno de árboles (que captura relaciones torcidas).
+Para esta pregunta solo uso información disponible <b>en el momento de la compra</b> —precio,
+flete, peso, categoría, a dónde va, y la fecha estimada de Olist—; deliberadamente dejé fuera
+todo lo que pasa después (si llegó tarde, la reseña), porque usarlo sería hacer trampa.
+</p>
+<table>
+  <tr><th>Modelo</th><th class="num">Error típico (RMSE)</th><th>Veredicto</th></tr>
+  <tr><td>Modelo lineal (Ridge)</td><td class="num">7,97 días</td><td>Base razonable</td></tr>
+  <tr class="win"><td>Árboles (HistGradientBoosting)</td><td class="num">7,66 días</td><td>Gana → elegido</td></tr>
+</table>
+<p>
+En datos nunca vistos, el ganador <b>se equivoca en promedio por 4,7 días</b> (MAE) y explica
+cerca de un tercio de la variación (R² 0,33). Es un acierto modesto, y tiene sentido: la fecha
+real de entrega depende mucho de cosas que el dataset no registra —el clima, paros de la
+paquetería, qué tan lleno está el almacén ese día—. Aun así, da una estimación útil y
+claramente mejor que adivinar.
+</p>
+
+<h3>Clasificación — ¿reseña mala a la vista?</h3>
+<p>
+Aquí comparé los tres algoritmos vistos en clase. Como predecir la reseña ocurre
+<i>después</i> de la entrega, sí puedo usar el desempeño logístico (días reales, retraso) como
+pista. Y como solo 1 de cada 7 pedidos recibe mala nota, <b>medir por "aciertos totales"
+engañaría</b>: un modelo que dijera "todos buenos" acertaría el 85% y no serviría de nada. Por
+eso miro la <b>capacidad real de pescar las reseñas malas</b> (recall y F1), no el porcentaje
+global.
+</p>
+<table>
+  <tr><th>Modelo</th><th class="num">F1 (malas)</th><th class="num">Recall</th><th class="num">Precisión</th><th class="num">AUC</th></tr>
+  <tr class="win"><td>Árbol de decisión</td><td class="num">0,396</td><td class="num">0,39</td><td class="num">0,40</td><td class="num">0,69</td></tr>
+  <tr><td>Regresión logística</td><td class="num">0,372</td><td class="num">0,49</td><td class="num">0,30</td><td class="num">0,70</td></tr>
+  <tr><td>K vecinos (K-NN)</td><td class="num">0,328</td><td class="num">0,21</td><td class="num">0,71</td><td class="num">0,71</td></tr>
+</table>
+<p>
+Gané el <b>árbol de decisión</b> por el mejor equilibrio (F1 0,40): es el que mejor combina
+pescar reseñas malas sin disparar demasiadas falsas alarmas. Vale la pena ver el contraste de
+caracteres entre los tres: la <b>regresión logística</b> es la "alarmista" —atrapa casi la
+mitad de las reseñas malas (recall 0,49) pero se equivoca seguido—; el <b>K-NN</b> es el
+"cauteloso" —cuando dice "mala" acierta el 71% de las veces, pero deja escapar 8 de cada 10—.
+Cuál conviene depende del negocio: si una reseña mala cuesta carísima, prefieres la alarmista;
+si actuar tiene costo, el cauteloso. Elegí el árbol porque no se va a ningún extremo.
+</p>
+
+<h2>6. Hasta dónde llega esto (y qué haría con más tiempo)</h2>
+<ul>
+  <li><b>El modelo de entrega tiene un techo claro.</b> Sin datos de clima, tráfico o carga de
+      la paquetería, 4-5 días de error es casi lo mejor alcanzable. Con datos meteorológicos y
+      de ruta probablemente bajaría bastante.</li>
+  <li><b>Predecir reseñas malas es genuinamente difícil.</b> Una nota baja a veces no tiene
+      nada que ver con la logística —el producto llegó roto, no era lo esperado—, y eso no está
+      en los números. El texto de las reseñas (que aquí no usé) seguramente ayudaría mucho.</li>
+  <li><b>La reseña está a nivel de pedido, no de línea.</b> Cuando un pedido trae varios
+      productos, todos heredan la misma nota; eso mete algo de ruido.</li>
+  <li><b>Lo entreno con dos años de historia.</b> Patrones de envío y comportamiento cambian;
+      en producción habría que reentrenar cada cierto tiempo.</li>
+</ul>
+
+<h2>7. Cómo se reconstruye todo</h2>
+<p>
+Cualquiera con el repositorio levanta el sistema completo con cuatro comandos
+(<code>make data</code> → <code>warehouse</code> → <code>train</code> → <code>api</code> +
+<code>front</code>); el detalle exacto está en el README. Todo usa semillas fijas, así que los
+números de este reporte se reproducen igual. La app web consume la API real: el dashboard
+explora el cubo en vivo y los dos formularios devuelven predicciones del modelo entrenado, no
+resultados guardados.
+</p>
+
+</body>
+</html>

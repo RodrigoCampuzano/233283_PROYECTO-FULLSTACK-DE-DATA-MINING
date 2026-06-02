@@ -1,0 +1,80 @@
+{
+  "task": "classification",
+  "target": "review_score <= 2",
+  "positive_class": "reseña mala",
+  "positive_rate": 0.14767303648166774,
+  "best_model": "DecisionTree",
+  "models": {
+    "LogisticRegression": {
+      "precision": 0.30138568129330257,
+      "recall": 0.4848297213622291,
+      "f1": 0.37170662235936386,
+      "roc_auc": 0.6980893761088487,
+      "confusion_matrix": [
+        [
+          15014,
+          3630
+        ],
+        [
+          1664,
+          1566
+        ]
+      ]
+    },
+    "DecisionTree": {
+      "precision": 0.3976846057571965,
+      "recall": 0.3934984520123839,
+      "f1": 0.3955804544039838,
+      "roc_auc": 0.6885959127945942,
+      "confusion_matrix": [
+        [
+          16719,
+          1925
+        ],
+        [
+          1959,
+          1271
+        ]
+      ]
+    },
+    "KNN": {
+      "precision": 0.7125129265770423,
+      "recall": 0.213312693498452,
+      "f1": 0.32832975935191805,
+      "roc_auc": 0.7121597482701796,
+      "confusion_matrix": [
+        [
+          18366,
+          278
+        ],
+        [
+          2541,
+          689
+        ]
+      ]
+    }
+  },
+  "n_rows": 109370,
+  "features_num": [
+    "price",
+    "freight_value",
+    "payment_installments",
+    "weight_g",
+    "volume_cm3",
+    "photos_qty",
+    "estimated_days",
+    "delivery_days",
+    "delivery_delay_days"
+  ],
+  "features_cat": [
+    "category",
+    "customer_state",
+    "customer_region",
+    "seller_state",
+    "seller_region",
+    "purchase_month",
+    "purchase_dow",
+    "same_state",
+    "is_late"
+  ]
+}

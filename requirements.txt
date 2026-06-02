@@ -1,0 +1,21 @@
+# ---- Capa de datos / warehouse ----
+duckdb==1.1.3
+pandas==2.2.3
+numpy==2.1.3
+
+# ---- Modelado (ML) ----
+scikit-learn==1.5.2
+joblib==1.4.2
+
+# ---- API ----
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+
+# ---- Descarga de datos ----
+kagglehub==0.3.6
+
+# ---- EDA / notebook ----
+matplotlib==3.9.3
+seaborn==0.13.2
+notebook==7.3.2
